@@ -8,7 +8,7 @@
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 0; background-color: #f0f4f8; color: #333; padding-bottom: 70px; }
+    body { font-family: sans-serif; margin: 0; padding: 0; background-color: #f0f4f8; color: #333; padding-bottom: 75px; }
     .header { background: #fff; padding: 15px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); font-weight: bold; }
     .login-status-bar { background: #e7f3ff; padding: 8px 15px; font-size: 0.85em; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #d1e7ff; margin-bottom: 15px; }
     .container { padding: 0 15px; }
@@ -22,7 +22,7 @@
     label { display: block; font-size: 0.85em; margin-bottom: 5px; color: #555; font-weight: bold; }
     select, input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 16px; }
     .bottom-nav { position: fixed; bottom: 0; width: 100%; background: #fff; display: flex; box-shadow: 0 -2px 5px rgba(0,0,0,0.1); z-index: 1000; }
-    .nav-item { flex: 1; text-align: center; padding: 15px 0; font-size: 0.85em; color: #666; cursor: pointer; border-top: 3px solid transparent; }
+    .nav-item { flex: 1; text-align: center; padding: 12px 0; font-size: 0.8em; color: #666; cursor: pointer; border-top: 3px solid transparent; }
     .nav-item.active { color: #007bff; font-weight: bold; border-top: 3px solid #007bff; }
     .loading { text-align: center; padding: 40px 20px; color: #666; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75em; margin-left: 5px; background: #eee; }
@@ -32,6 +32,27 @@
     .text-primary { color: #007bff; }
     .expand-area { margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }
     .url-link { color: #007bff; text-decoration: none; word-break: break-all; }
+
+    /* 購入済みページ用スタイル */
+    .progress-card { background: linear-gradient(135deg, #ffffff 0%, #f4f9ff 100%); border: 1px solid #d1e7ff; }
+    .progress-bar-bg { width: 100%; height: 12px; background: #e9ecef; border-radius: 6px; overflow: hidden; margin: 8px 0; }
+    .progress-bar-fill { height: 100%; background: #28a745; transition: width 0.4s ease; }
+    .segment-control { display: flex; background: #e2e8f0; border-radius: 8px; padding: 3px; margin-bottom: 15px; }
+    .segment-btn { flex: 1; padding: 8px; margin: 0; border-radius: 6px; font-size: 0.85em; background: transparent; color: #555; font-weight: bold; }
+    .segment-btn.active { background: #fff; color: #007bff; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+    .history-sub-item { background: #f8fafc; border-left: 3px solid #28a745; padding: 8px 10px; margin-top: 8px; border-radius: 0 4px 4px 0; }
+
+    /* タイムライン用スタイル */
+    .timeline { position: relative; padding-left: 20px; border-left: 2px solid #cbd5e1; margin-left: 8px; }
+    .timeline-item { position: relative; margin-bottom: 14px; }
+    .timeline-dot { position: absolute; left: -26px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: #007bff; border: 2px solid #fff; box-shadow: 0 0 0 2px #007bff; }
+    .timeline-date { font-size: 0.78em; font-weight: bold; color: #007bff; margin-bottom: 4px; }
+
+    /* 100番台ショートカットバー */
+    .shortcut-bar { position: sticky; top: 0; z-index: 900; background: rgba(240, 244, 248, 0.95); backdrop-filter: blur(4px); padding: 8px 0; margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid #dbe3ec; }
+    .shortcut-btn { width: auto; padding: 6px 10px; margin: 0; font-size: 0.78em; background: #fff; color: #007bff; border: 1px solid #b6d4fe; border-radius: 16px; }
+    .shortcut-btn:active { background: #007bff; color: #fff; }
+    .route-anchor { scroll-margin-top: 55px; }
   </style>
 </head>
 <body>
@@ -58,7 +79,6 @@
               <p class="detail-text">{{ s.address }}{{ s.address_2 }}</p>
             </div>
             
-            <!-- メインページでも詳細表示を有効化 -->
             <div v-if="expandedStoreId === s.id" class="expand-area">
               <p class="detail-text"><strong>営業時間:</strong> {{ s.business_hours || '情報なし' }}</p>
               <p class="detail-text"><strong>定休日:</strong> {{ s.holiday || '情報なし' }}</p>
@@ -76,7 +96,7 @@
         </div>
       </div>
 
-      <!-- 2. 購入記録ページ (変更なし) -->
+      <!-- 2. 購入記録ページ -->
       <div v-if="currentPage === 'record'">
         <h3>購入記録入力</h3>
         <div class="card" style="padding: 15px;">
@@ -182,10 +202,27 @@
         </div>
       </div>
 
-      <!-- 4. 国道リスト -->
+      <!-- 4. 国道リスト（100番台ショートカット付き） -->
       <div v-if="currentPage === 'routeList'">
         <h3>国道リスト</h3>
-        <div v-for="r in sortedRoutes" :key="r.route_number" class="card" style="padding:12px;">
+        
+        <!-- 100番台ごとのショートカットボタン -->
+        <div v-if="routeCenturies.length" class="shortcut-bar">
+          <button 
+            v-for="c in routeCenturies" 
+            :key="c.hundred" 
+            class="shortcut-btn" 
+            @click="scrollToCentury(c.hundred)">
+            {{ c.label }}
+          </button>
+        </div>
+
+        <div 
+          v-for="r in sortedRoutesWithAnchor" 
+          :key="r.route_number" 
+          :id="r.anchorId || undefined"
+          class="card route-anchor" 
+          style="padding:12px;">
           <div @click="toggleRouteDetail(r.route_number)" style="cursor:pointer;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <div>
@@ -211,13 +248,110 @@
         </div>
       </div>
 
+      <!-- 5. 購入済ステッカー一覧ページ -->
+      <div v-if="currentPage === 'purchasedList'">
+        <h3>購入済ステッカー一覧</h3>
+
+        <!-- 購入済み率サマリーカード -->
+        <div class="card progress-card">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span style="font-size:0.9em; font-weight:bold; color:#333;">コンプリート率</span>
+            <div>
+              <strong style="font-size:1.4em; color:#28a745;">{{ purchaseRate }}%</strong>
+              <span class="detail-text" style="margin-left:6px;">({{ purchasedUniqueCount }} / {{ totalRoutesCount }} 路線)</span>
+            </div>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" :style="{ width: purchaseRate + '%' }"></div>
+          </div>
+          <p class="detail-text" style="margin:0; text-align:right;">総購入記録数: {{ purchasedRecords.length }} 枚</p>
+        </div>
+
+        <!-- 表示順切り替えタブ -->
+        <div class="segment-control">
+          <button 
+            class="segment-btn" 
+            :class="{ active: purchasedViewMode === 'byRoute' }" 
+            @click="purchasedViewMode = 'byRoute'">
+            🔢 国道番号順
+          </button>
+          <button 
+            class="segment-btn" 
+            :class="{ active: purchasedViewMode === 'timeline' }" 
+            @click="purchasedViewMode = 'timeline'">
+            🕒 購入日時順
+          </button>
+        </div>
+
+        <!-- A. 国道番号順表示 -->
+        <div v-if="purchasedViewMode === 'byRoute'">
+          <div v-if="purchasedByRouteList.length === 0" class="card" style="text-align:center; color:#666;">
+            まだ購入済みのステッカーがありません。
+          </div>
+          <div v-for="item in purchasedByRouteList" :key="item.route_number" class="card" style="padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong style="font-size:1.05em;">国道{{ item.route_number }}号</strong>
+                <span class="badge badge-ok">入手済</span>
+                <span v-if="item.records.length > 1" class="badge badge-blue">{{ item.records.length }}枚</span>
+              </div>
+            </div>
+            <p v-if="item.routeInfo" class="detail-text">{{ item.routeInfo.origin }} ～ {{ item.routeInfo.dest }}</p>
+
+            <!-- 該当国道の購入記録一覧（購入日・購入者・店舗） -->
+            <div v-for="rec in item.records" :key="rec.id" class="history-sub-item">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="detail-text" style="color:#333; font-weight:bold;">📅 {{ formatDateTime(rec.timestamp) }}</span>
+                <span class="badge" style="background:#e2e8f0; color:#333;">👤 {{ getUserName(rec.purchaser_id) }}</span>
+              </div>
+              <p class="detail-text" style="margin-top:4px;">🏪 {{ getStoreName(rec.store_id) }}</p>
+              <p v-if="rec.aux_sticker" class="detail-text">🏷️ 補助シール: {{ rec.aux_sticker }}</p>
+              <p v-if="rec.memo" class="detail-text">📝 {{ rec.memo }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- B. タイムライン（購入日時順）表示 -->
+        <div v-if="purchasedViewMode === 'timeline'">
+          <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+            <button class="btn-outline" style="width:auto; padding:5px 12px; font-size:0.8em; margin:0;" @click="timelineDesc = !timelineDesc">
+              並び順: {{ timelineDesc ? '新しい順 ↓' : '古い順 ↑' }}
+            </button>
+          </div>
+
+          <div v-if="timelineRecords.length === 0" class="card" style="text-align:center; color:#666;">
+            まだ購入済みのステッカーがありません。
+          </div>
+
+          <div v-else class="timeline">
+            <div v-for="rec in timelineRecords" :key="rec.id" class="timeline-item">
+              <div class="timeline-dot"></div>
+              <div class="timeline-date">{{ formatDateTime(rec.timestamp) }}</div>
+              <div class="card" style="padding:12px; margin-bottom:0;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong style="font-size:1.05em;">国道{{ rec.route_id }}号</strong>
+                  <span class="badge badge-blue">👤 {{ getUserName(rec.purchaser_id) }}</span>
+                </div>
+                <p v-if="getRouteInfo(rec.route_id)" class="detail-text">
+                  {{ getRouteInfo(rec.route_id).origin }} ～ {{ getRouteInfo(rec.route_id).dest }}
+                </p>
+                <p class="detail-text" style="color:#333; margin-top:4px;">🏪 {{ getStoreName(rec.store_id) }}</p>
+                <p v-if="rec.aux_sticker" class="detail-text">🏷️ 補助シール: {{ rec.aux_sticker }}</p>
+                <p v-if="rec.memo" class="detail-text">📝 {{ rec.memo }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
 
-    <!-- ボトムナビ (変更なし) -->
+    <!-- ボトムナビ -->
     <div v-if="!isLoading && currentPage !== 'record'" class="bottom-nav">
       <div class="nav-item" :class="{ active: currentPage === 'main' }" @click="currentPage = 'main'">🏠 ホーム</div>
       <div class="nav-item" :class="{ active: currentPage === 'storeList' }" @click="currentPage = 'storeList'">🏪 取扱店舗</div>
       <div class="nav-item" :class="{ active: currentPage === 'routeList' }" @click="currentPage = 'routeList'">🛣️ 国道</div>
+      <div class="nav-item" :class="{ active: currentPage === 'purchasedList' }" @click="currentPage = 'purchasedList'">🏆 購入済</div>
     </div>
   </div>
 
@@ -232,6 +366,7 @@
         const users = ref([]);
         const routesInfo = ref([]);
         const purchasedRoutes = ref([]);
+        const purchasedRecords = ref([]);
         const currentUserId = ref('');
         const currentLocation = ref({ lat: 35.6895, lng: 139.6917 });
         
@@ -240,6 +375,10 @@
         const isUnpurchasedMode = ref(false);
         const expandedRouteId = ref(null);
         const expandedStoreId = ref(null);
+
+        // 購入済み一覧ページ用の状態
+        const purchasedViewMode = ref('byRoute'); // 'byRoute' | 'timeline'
+        const timelineDesc = ref(true);
 
         const form = ref({
           store_id: '', real_store_id: '', route_id: '', datetime: '', purchaser: '', 
@@ -304,6 +443,119 @@
         const isPurchased = (num) => purchasedRoutes.value.includes(String(num));
         const getStoresByRoute = (num) => nearbyStores.value.filter(s => s.routes && s.routes.includes(String(num)));
 
+        // --- 100番台ショートカット関連 ---
+        const routeCenturies = computed(() => {
+          const seen = new Set();
+          const list = [];
+          sortedRoutes.value.forEach(r => {
+            const num = Number(r.route_number);
+            if (isNaN(num)) return;
+            const hundred = Math.floor(num / 100) * 100;
+            if (!seen.has(hundred)) {
+              seen.add(hundred);
+              list.push({
+                hundred: hundred,
+                label: hundred === 0 ? '1〜99号' : `${hundred}番台`
+              });
+            }
+          });
+          return list;
+        });
+
+        const sortedRoutesWithAnchor = computed(() => {
+          const anchored = new Set();
+          return sortedRoutes.value.map(r => {
+            const num = Number(r.route_number);
+            const hundred = Math.floor(num / 100) * 100;
+            let anchorId = null;
+            if (!isNaN(num) && !anchored.has(hundred)) {
+              anchored.add(hundred);
+              anchorId = `route-century-${hundred}`;
+            }
+            return { ...r, anchorId };
+          });
+        });
+
+        const scrollToCentury = (hundred) => {
+          const el = document.getElementById(`route-century-${hundred}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        };
+
+        // --- 購入済ステッカー一覧・統計関連 ---
+        const totalRoutesCount = computed(() => routesInfo.value.length);
+        
+        const purchasedUniqueCount = computed(() => {
+          if (routesInfo.value.length === 0) return purchasedRoutes.value.length;
+          const validSet = new Set(routesInfo.value.map(r => String(r.route_number).trim()));
+          return purchasedRoutes.value.filter(num => validSet.has(String(num).trim())).length;
+        });
+
+        const purchaseRate = computed(() => {
+          if (totalRoutesCount.value === 0) return '0.0';
+          return ((purchasedUniqueCount.value / totalRoutesCount.value) * 100).toFixed(1);
+        });
+
+        const getStoreName = (storeId) => {
+          const s = stores.value.find(st => String(st.id) === String(storeId));
+          return s ? s.name : `店舗ID:${storeId}`;
+        };
+
+        const getUserName = (userId) => {
+          if (!userId) return '不明';
+          const u = users.value.find(us => String(us.id) === String(userId));
+          return u ? (u.display_name || u.name) : `ID:${userId}`;
+        };
+
+        const getRouteInfo = (routeId) => {
+          return routesInfo.value.find(r => String(r.route_number).trim() === String(routeId).trim()) || null;
+        };
+
+        const parseTimestamp = (ts) => {
+          if (!ts) return 0;
+          const d = new Date(ts);
+          return isNaN(d.getTime()) ? 0 : d.getTime();
+        };
+
+        const formatDateTime = (ts) => {
+          if (!ts) return '日時不明';
+          const d = new Date(ts);
+          if (isNaN(d.getTime())) return String(ts).replace('T', ' ');
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          const hh = String(d.getHours()).padStart(2, '0');
+          const min = String(d.getMinutes()).padStart(2, '0');
+          return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+        };
+
+        // 国道番号順の購入済みリスト
+        const purchasedByRouteList = computed(() => {
+          const grouped = {};
+          purchasedRecords.value.forEach(rec => {
+            const rNum = String(rec.route_id).trim();
+            if (!grouped[rNum]) grouped[rNum] = [];
+            grouped[rNum].push(rec);
+          });
+
+          return Object.keys(grouped)
+            .sort((a, b) => Number(a) - Number(b))
+            .map(rNum => ({
+              route_number: rNum,
+              routeInfo: getRouteInfo(rNum),
+              records: grouped[rNum].sort((a, b) => parseTimestamp(a.timestamp) - parseTimestamp(b.timestamp))
+            }));
+        });
+
+        // 購入日時順（タイムライン）のリスト
+        const timelineRecords = computed(() => {
+          return [...purchasedRecords.value].sort((a, b) => {
+            const diff = parseTimestamp(b.timestamp) - parseTimestamp(a.timestamp);
+            return timelineDesc.value ? diff : -diff;
+          });
+        });
+
         const goToRecord = (storeId = '', routeId = '') => {
           const sid = String(storeId);
           const rid = String(routeId);
@@ -334,9 +586,8 @@
         const toggleRouteDetail = (id) => { expandedRouteId.value = expandedRouteId.value === id ? null : id; };
         const toggleStoreDetail = (id) => { expandedStoreId.value = expandedStoreId.value === id ? null : id; };
 
-        // アプリ起動とLIFF判定
         const fetchAppData = () => {
-          isLoading.value = true; // 再読み込み時もローディングを表示
+          isLoading.value = true;
           fetch(`${GAS_WEB_APP_URL}?action=getAppData`)
             .then(response => response.json())
             .then(async (data) => {
@@ -344,6 +595,7 @@
               users.value = data.users || [];
               routesInfo.value = data.routesInfo || [];
               purchasedRoutes.value = data.purchasedRoutes || [];
+              purchasedRecords.value = data.purchasedRecords || [];
               
               try {
                 await liff.init({ liffId: "2009953521-b9zhdwvL" });
@@ -360,7 +612,7 @@
                 console.error("LIFF Error", err);
               }
               
-              isLoading.value = false; // ここで正常にローディングが消える
+              isLoading.value = false;
             })
             .catch(err => {
               console.error("データ取得エラー:", err);
@@ -384,12 +636,11 @@
             aux_sticker: form.value.aux_sticker,
             reason: (status === 'unpurchased') ? (form.value.reason === 'その他' ? 'その他(' + form.value.reason_free + ')' : form.value.reason) : '',
             memo: form.value.memo,
-            create_by: currentUserId.value // LINE判定されたIDが送られる
+            create_by: currentUserId.value
           };
 
           isLoading.value = true;
 
-          // POSTリクエストでデータを送信
           fetch(GAS_WEB_APP_URL, {
             method: "POST",
             body: JSON.stringify(payload)
@@ -420,7 +671,10 @@
           storeSearchQuery, filteredSearchStores, availableRoutes, saveRecordAction, 
           isUnpurchasedMode, toggleUnpurchased, storeListSearch, filteredStoreList, sortedRoutes,
           isPurchased, getStoresByRoute, expandedRouteId, toggleRouteDetail,
-          expandedStoreId, toggleStoreDetail
+          expandedStoreId, toggleStoreDetail,
+          routeCenturies, sortedRoutesWithAnchor, scrollToCentury,
+          purchasedRecords, purchasedViewMode, timelineDesc, totalRoutesCount, purchasedUniqueCount, purchaseRate,
+          purchasedByRouteList, timelineRecords, getStoreName, getUserName, getRouteInfo, formatDateTime
         };
       }
     }).mount('#app');
